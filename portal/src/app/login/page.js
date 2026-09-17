@@ -25,6 +25,9 @@ export default async function Login() {
             Need access? / 需要开通账号？
             <br />
             <a href="mailto:importaciones@daytona.com.ec">importaciones@daytona.com.ec</a>
+            <div style={{ marginTop: 14, opacity: 0.6 }}>
+              Daytona Motocicletas · Importaciones {new Date().getFullYear()}
+            </div>
           </div>
         </aside>
 
