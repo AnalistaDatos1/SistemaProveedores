@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node y Next.js (el portal tiene su propio .gitignore, esto es por si acaso)
+node_modules/
+.next/
+
+# Variables de entorno. El .env de esta carpeta tiene las credenciales del
+# DWH y la cadena de Neon: no debe volver a subirse.
+.env
+.env.local
+.env*.local

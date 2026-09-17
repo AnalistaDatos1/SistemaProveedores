@@ -23,6 +23,13 @@ create table if not exists dsa.por_ordenes_portal (
   descripcion      text not null,
   numero_proforma  text,
 
+  -- Solo dos valores: 'En Produccion' mientras la orden venga en el select
+  -- del DWH, y 'Listo' cuando deja de venir. No importa a que estado real
+  -- paso en el ERP (Transito, En Bodega, Liquidado...): para el portal ya
+  -- termino. No confundir con estado_orden, que es lo que responde el
+  -- proveedor.
+  estado_importacion text,
+
   cantidad         numeric,
   pago_recibido    text,
   fecha_pago       date,
@@ -65,3 +72,10 @@ create index if not exists por_bitacora_cuando_idx
 
 create index if not exists por_bitacora_proveedor_idx
   on dsa.por_bitacora_portal (proveedor, cuando desc);
+
+-- Para tablas que ya existian antes de que el estado se guardara.
+alter table dsa.por_ordenes_portal
+  add column if not exists estado_importacion text;
+
+create index if not exists por_ordenes_estado_imp_idx
+  on dsa.por_ordenes_portal (estado_importacion);
