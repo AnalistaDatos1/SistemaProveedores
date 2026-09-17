@@ -86,11 +86,11 @@ def generar_ddl(conn, esquema, nombre):
         if not columnas:
             sys.exit(f"La tabla {esquema}.{nombre} no existe o no tiene columnas.")
 
-        # Llaves primarias y restricciones unicas
+        # Llaves primarias, unicas y CHECK
         cur.execute("""
             SELECT pg_get_constraintdef(oid)
             FROM pg_constraint
-            WHERE conrelid = %s::regclass AND contype IN ('p', 'u')
+            WHERE conrelid = %s::regclass AND contype IN ('p', 'u', 'c')
         """, (ident,))
         restricciones = [r[0] for r in cur.fetchall()]
 
@@ -107,12 +107,23 @@ def generar_ddl(conn, esquema, nombre):
         """, (esquema, nombre, ident))
         indices = [r[0] for r in cur.fetchall()]
 
+    # Una columna con DEFAULT nextval(...) apunta a una secuencia que no
+    # existe en el destino. serial/bigserial la crea sola al crear la tabla.
+    SERIALES = {
+        "bigint": "bigserial",
+        "integer": "serial",
+        "smallint": "smallserial",
+    }
+
     partes = []
     for col, tipo, no_nulo, defecto in columnas:
-        linea = f"  {sql.Identifier(col).as_string(conn)} {tipo}"
-        if defecto:
+        es_serial = defecto and "nextval(" in defecto and tipo in SERIALES
+        tipo_final = SERIALES[tipo] if es_serial else tipo
+
+        linea = f"  {sql.Identifier(col).as_string(conn)} {tipo_final}"
+        if defecto and not es_serial:
             linea += f" DEFAULT {defecto}"
-        if no_nulo:
+        if no_nulo and not es_serial:
             linea += " NOT NULL"
         partes.append(linea)
     partes.extend(f"  {r}" for r in restricciones)
