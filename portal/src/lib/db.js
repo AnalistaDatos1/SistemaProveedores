@@ -10,20 +10,43 @@ pg.types.setTypeParser(1082, (valor) => valor);
 pg.types.setTypeParser(1700, (valor) => (valor === null ? null : Number(valor)));
 
 /**
- * En desarrollo Next.js recarga los modulos en cada cambio. Sin este cache
- * global se abriria un pool nuevo por recarga hasta agotar las conexiones
- * del servidor.
+ * Dos formas de conectarse, para que el mismo codigo sirva en los dos lados:
+ *
+ * - DATABASE_URL, una cadena unica. Es lo que dan Neon y Vercel. Si esta
+ *   definida, manda sobre todo lo demas.
+ * - DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASSWORD, que es como lo tiene
+ *   el .env de la carpeta padre para la base local.
+ *
+ * En Vercel cada peticion es una funcion aparte, asi que el pool se deja
+ * chico: muchas funciones abriendo 5 conexiones cada una saturan el servidor.
+ * Con Neon hay que usar su cadena "pooled" (la que dice -pooler en el host).
  */
+const EN_SERVERLESS = Boolean(process.env.VERCEL);
+
 function crearPool() {
+  const comun = {
+    max: EN_SERVERLESS ? 1 : 5,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+  };
+
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    return new pg.Pool({
+      connectionString: url,
+      // Neon y la mayoria de Postgres en la nube exigen TLS.
+      ssl: url.includes('sslmode=disable') ? false : { rejectUnauthorized: false },
+      ...comun,
+    });
+  }
+
   return new pg.Pool({
     host: requerido('DB_HOST'),
     port: Number(process.env.DB_PORT ?? 5432),
     database: requerido('DB_NAME'),
     user: requerido('DB_USER'),
     password: requerido('DB_PASSWORD'),
-    max: 5,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
+    ...comun,
   });
 }
 
