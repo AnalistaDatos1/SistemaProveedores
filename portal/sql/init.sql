@@ -1,0 +1,67 @@
+-- Portal de proveedores. Todo vive en el esquema dsa, con prefijo por_.
+-- Ninguna tabla existente se modifica: dsa.tmp_imp_* y public.dim_* solo se leen.
+
+-- Un usuario por proveedor. Se carga del select de proveedores.
+create table if not exists dsa.por_usuarios_portal (
+  proveedor       text primary key,
+  clave_hash      text        not null,
+  debe_cambiar    boolean     not null default true,
+  activo          boolean     not null default true,
+  creado_en       timestamptz not null default now(),
+  ultimo_ingreso  timestamptz
+);
+
+-- Las ordenes en produccion de TODOS los proveedores. Se carga del select de
+-- ordenes, sin filtro. Al loguearse, la app lee de aqui filtrando por el
+-- proveedor que entro.
+--
+-- Las primeras cuatro columnas vienen del select. Las demas las llena el
+-- proveedor desde el portal.
+create table if not exists dsa.por_ordenes_portal (
+  proveedor        text not null,
+  id_importacion   text not null,
+  descripcion      text not null,
+  numero_proforma  text,
+
+  cantidad         numeric,
+  pago_recibido    text,
+  fecha_pago       date,
+  fecha_listo      date,
+  estado_orden     text,
+  observaciones    text,
+
+  actualizado_por  text,
+  actualizado_en   timestamptz,
+  cargado_en       timestamptz not null default now(),
+
+  primary key (proveedor, id_importacion, descripcion),
+  constraint por_ordenes_pago_chk
+    check (pago_recibido is null or pago_recibido in ('YES', 'NO')),
+  constraint por_ordenes_estado_chk
+    check (estado_orden is null or estado_orden in
+      ('NOT STARTED', 'IN PRODUCTION', 'READY', 'SHIPPED', 'ON HOLD', 'CANCELLED')),
+  constraint por_ordenes_cantidad_chk
+    check (cantidad is null or cantidad >= 0)
+);
+
+create index if not exists por_ordenes_proveedor_idx
+  on dsa.por_ordenes_portal (proveedor, id_importacion);
+
+-- Quien cambio que campo, de que valor a cual y cuando.
+create table if not exists dsa.por_bitacora_portal (
+  id              bigserial primary key,
+  proveedor       text not null,
+  id_importacion  text not null,
+  descripcion     text not null,
+  campo           text not null,
+  valor_anterior  text,
+  valor_nuevo     text,
+  usuario         text,
+  cuando          timestamptz not null default now()
+);
+
+create index if not exists por_bitacora_cuando_idx
+  on dsa.por_bitacora_portal (cuando desc);
+
+create index if not exists por_bitacora_proveedor_idx
+  on dsa.por_bitacora_portal (proveedor, cuando desc);
