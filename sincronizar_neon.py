@@ -13,17 +13,16 @@ en la misma corrida en vez de esperar hasta mañana.
 
 2. LOCAL    tmp --> por (local)
        Es sincronizar.py. Usuarios: el que no existe se agrega, el que existe
-       no se toca. Ordenes: la que no existe se inserta, la que existe recibe
-       update solo de numero_proforma, y la que ya no viene en el select queda
-       en estado_importacion = 'Listo'.
+       no se toca. Ordenes: la que no existe se inserta y la que existe recibe
+       update solo de numero_proforma. La que ya no viene en el select no se
+       toca: se queda tal como estaba.
 
 3. EMPUJAR  por (local) --> Neon
        Refleja en Neon lo que la fase 2 dejo en las tablas por_. Lee de por_,
        no de tmp, asi que hay una sola fuente de verdad y las dos bases no
        pueden discrepar. Nada de lo que respondio el proveedor se pisa jamas.
 
-Ninguna fila se borra de ningun lado. El portal maneja dos estados nada mas:
-En Produccion y Listo.
+Ninguna fila se borra de ningun lado.
 
 Uso:
     python sincronizar_neon.py --crear      crea las tablas en Neon (1a vez)
@@ -43,7 +42,6 @@ from psycopg2.extras import execute_values
 
 from db import get_connection
 from sincronizar import (
-    ESTADO_LISTO,
     ESTADO_PRODUCCION,
     actualizar_estados,
     sincronizar_ordenes,
@@ -189,12 +187,11 @@ def sincronizar_local(local) -> None:
     with local.cursor() as cur:
         total_prov, nuevos = sincronizar_usuarios(cur)
         nuevas, total_ord = sincronizar_ordenes(cur)
-        actualizadas, listas = actualizar_estados(cur)
+        actualizadas = actualizar_estados(cur)
 
     print(f"  local   : {len(nuevos)} usuario(s) nuevo(s) de {total_prov}")
     print(f"            {nuevas} orden(es) nueva(s), {total_ord} en el DWH")
     print(f"            {actualizadas} con proforma nueva")
-    print(f"            {listas} marcada(s) {ESTADO_LISTO}")
 
 
 # ------------------------------------------------------------------- fase 3
@@ -247,24 +244,22 @@ def empujar(local, neon) -> None:
         )
         nuevas = cur.rowcount
 
-        # La que ya esta: solo los dos campos del DWH. Nada de lo que
-        # respondio el proveedor se toca.
+        # La que ya esta: solo la proforma. Igual que en tmp -> por,
+        # estado_importacion se escribe una sola vez en el insert y despues
+        # no lo toca nadie. Y nada de lo que respondio el proveedor se toca.
         actualizadas = 0
         if filas:
             execute_values(
                 cur,
                 """update dsa.por_ordenes_portal t
-                      set numero_proforma = v.numero_proforma,
-                          estado_importacion = v.estado_importacion
+                      set numero_proforma = v.numero_proforma
                      from (values %s) as v(proveedor, id_importacion,
                                            descripcion, numero_proforma,
                                            estado_importacion)
                     where t.proveedor = v.proveedor
                       and t.id_importacion = v.id_importacion
                       and t.descripcion = v.descripcion
-                      and (t.numero_proforma, t.estado_importacion)
-                          is distinct from (v.numero_proforma,
-                                            v.estado_importacion)""",
+                      and t.numero_proforma is distinct from v.numero_proforma""",
                 filas,
                 page_size=5000,
             )
@@ -280,7 +275,7 @@ def empujar(local, neon) -> None:
 
     print(f"  empujar : {usuarios_nuevos} usuario(s) nuevo(s) de {len(usuarios)}")
     print(f"            {nuevas} orden(es) nueva(s) en Neon")
-    print(f"            {actualizadas} con proforma o estado nuevo")
+    print(f"            {actualizadas} con proforma nueva")
     print(f"            {total} en Neon, {en_produccion} {ESTADO_PRODUCCION}")
 
 

@@ -11,12 +11,14 @@ USUARIOS (dsa.por_usuarios_portal)
 ORDENES (dsa.por_ordenes_portal)
     El select trae solo las ordenes En Produccion. Sobre eso, tres reglas:
 
-    No esta en por_            -> la inserta.
+    No esta en por_            -> la inserta, con estado_importacion.
     Esta y viene en el select   -> actualiza SOLO numero_proforma.
-    Esta y NO viene en el select -> estado_importacion queda 'Listo'.
+    Esta y NO viene en el select -> no se toca. Se queda como estaba.
 
-    Nunca se borra una fila. El portal maneja dos estados nada mas:
-    En Produccion y Listo.
+    estado_importacion se escribe una sola vez, en el insert. Despues de eso
+    ningun update lo vuelve a tocar.
+
+    Nunca se borra una fila.
     Lo que respondio el proveedor (cantidad, fechas, estado_orden,
     observaciones) no se toca nunca.
 
@@ -76,11 +78,11 @@ where a.id_importacion = b.id_importacion
 group by trim(c.pr_descripcion), a.id_importacion, a.proveedor, b.numero_proforma
 """
 
-# Los dos unicos estados que maneja el portal. El SELECT 2 trae solo las
-# ordenes En Produccion, asi que la que deja de venir en el select paso a
-# Listo, sin importar en que estado quedo en el DWH.
-ESTADO_PRODUCCION = "En Produccion"
-ESTADO_LISTO = "Listo"
+# El unico estado que escribe la sincronizacion. Va en ingles, como todo lo
+# que puede llegar a ver el proveedor. El SELECT 2 trae solo las ordenes en
+# produccion; la que deja de venir en el select se queda tal cual estaba, el
+# portal ya no la marca de ninguna manera.
+ESTADO_PRODUCCION = "IN PRODUCTION"
 
 SQL_CREAR = os.path.join(os.path.dirname(__file__), "portal", "sql", "init.sql")
 
@@ -111,49 +113,36 @@ def sincronizar_ordenes(cur) -> tuple:
               (proveedor, id_importacion, descripcion, numero_proforma,
                estado_importacion)
             select o.proveedor, o.id_importacion, o.descripcion,
-                   o.numero_proforma, 'En Produccion'
+                   o.numero_proforma, %s
             from ({SQL_ORDENES}) o
-            on conflict (proveedor, id_importacion, descripcion) do nothing"""
+            on conflict (proveedor, id_importacion, descripcion) do nothing""",
+        (ESTADO_PRODUCCION,),
     )
     nuevas = cur.rowcount
     cur.execute("select count(*) from dsa.por_ordenes_portal")
     return nuevas, cur.fetchone()[0]
 
 
-def actualizar_estados(cur) -> tuple:
-    """Las lineas que ya estaban guardadas. Lo que respondio el proveedor no
-    se toca en ninguno de los dos updates."""
-    # Viene en el select: solo la proforma. El estado ya es En Produccion, asi
-    # que solo se escribe si la orden habia quedado Listo y volvio a produccion.
+def actualizar_estados(cur) -> int:
+    """Las lineas que ya estaban guardadas y vuelven a venir en el select:
+    se les refresca la proforma y NADA mas.
+
+    estado_importacion no se toca aqui a proposito. Se escribe una sola vez,
+    en el insert, y de ahi en adelante se queda como quedo.
+
+    La linea que ya NO viene en el select tampoco se toca. Y lo que respondio
+    el proveedor no se toca nunca, en ningun caso.
+    """
     cur.execute(
         f"""update dsa.por_ordenes_portal t
-              set numero_proforma = o.numero_proforma,
-                  estado_importacion = %s
+              set numero_proforma = o.numero_proforma
              from ({SQL_ORDENES}) o
             where o.proveedor = t.proveedor
               and o.id_importacion = t.id_importacion
               and o.descripcion = t.descripcion
-              and (t.numero_proforma, t.estado_importacion)
-                  is distinct from (o.numero_proforma, %s)""",
-        (ESTADO_PRODUCCION, ESTADO_PRODUCCION),
+              and t.numero_proforma is distinct from o.numero_proforma"""
     )
-    actualizadas = cur.rowcount
-
-    # No viene en el select: salio de produccion, queda Listo.
-    cur.execute(
-        f"""update dsa.por_ordenes_portal t
-              set estado_importacion = %s
-            where t.estado_importacion is distinct from %s
-              and not exists (
-                select 1 from ({SQL_ORDENES}) o
-                 where o.proveedor = t.proveedor
-                   and o.id_importacion = t.id_importacion
-                   and o.descripcion = t.descripcion)""",
-        (ESTADO_LISTO, ESTADO_LISTO),
-    )
-    listas = cur.rowcount
-
-    return actualizadas, listas
+    return cur.rowcount
 
 
 def main() -> int:
@@ -171,14 +160,13 @@ def main() -> int:
 
                 total_prov, nuevos = sincronizar_usuarios(cur)
                 nuevas, total_ord = sincronizar_ordenes(cur)
-                actualizadas, listas = actualizar_estados(cur)
+                actualizadas = actualizar_estados(cur)
 
         print(f"  usuarios : {len(nuevos)} nuevo(s) de {total_prov} proveedor(es)")
         for p in nuevos:
             print(f"             + {p}")
         print(f"  ordenes  : {nuevas} nueva(s), {total_ord} en total")
         print(f"  proforma : {actualizadas} con proforma nueva")
-        print(f"  estados  : {listas} marcada(s) {ESTADO_LISTO} por salir del select")
         print("  listo")
         return 0
     except Exception as error:

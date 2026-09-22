@@ -23,11 +23,11 @@ create table if not exists dsa.por_ordenes_portal (
   descripcion      text not null,
   numero_proforma  text,
 
-  -- Solo dos valores: 'En Produccion' mientras la orden venga en el select
-  -- del DWH, y 'Listo' cuando deja de venir. No importa a que estado real
-  -- paso en el ERP (Transito, En Bodega, Liquidado...): para el portal ya
-  -- termino. No confundir con estado_orden, que es lo que responde el
-  -- proveedor.
+  -- 'IN PRODUCTION': la orden vino en el select del DWH. Es el unico valor
+  -- que escribe la sincronizacion. Cuando la orden deja de venir en el
+  -- select no se toca nada, se queda con lo que tenia.
+  -- No confundir con estado_orden, que es lo que responde el proveedor
+  -- (y que usa ese mismo vocabulario en ingles).
   estado_importacion text,
 
   cantidad         numeric,
