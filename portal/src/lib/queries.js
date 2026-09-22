@@ -1,40 +1,25 @@
 import { consultar } from './db.js';
 
 /**
- * SELECT 1 — define quienes son los usuarios del portal: los proveedores que
- * hoy tienen ordenes en produccion. Carga dsa.por_usuarios_portal.
+ * El portal NUNCA lee del DWH. Solo de las tablas dsa.por_*.
+ *
+ * Eso no es una preferencia de estilo: publicado en Vercel, la app corre
+ * contra Neon, donde las tablas tmp_imp_* y dim_productos no existen ni
+ * tienen por que existir. Quien las lee es sincronizar.py, que corre en la
+ * red de Daytona y deja el resultado en las tablas por_.
  */
-export const SQL_PROVEEDORES = `
-  select a.proveedor
-  from dsa.tmp_imp_productos a, dsa.tmp_imp_importaciones b, dim_productos c
-  where a.id_importacion = b.id_importacion
-    and b.estado = 'En Produccion'
-    and a.codigo = c.pr_codigo
-  group by a.proveedor
-  order by a.proveedor
-`;
 
 /**
- * SELECT 2 — las ordenes en produccion de TODOS los proveedores, sin filtro.
- * Es el mismo select que usa sincronizar.py para cargar por_ordenes_portal;
- * aqui queda como referencia de que contiene esa tabla.
- *
- * trim() sobre pr_descripcion es indispensable: dim_productos guarda el mismo
- * pr_codigo una vez por empresa y algunas descripciones traen un espacio al
- * final, asi que sin trim el group by duplica lineas (SONLINK salia con 17
- * en vez de 12).
+ * Los proveedores que pueden entrar al portal. Es la tabla de usuarios, que
+ * sincronizar.py carga del DWH: proveedor que aparece se agrega, proveedor
+ * que ya estaba no se toca.
  */
-export const SQL_ORDENES = `
-  select b.numero_proforma, a.id_importacion, trim(c.pr_descripcion) as descripcion, a.proveedor
-  from dsa.tmp_imp_productos a, dsa.tmp_imp_importaciones b, dim_productos c
-  where a.id_importacion = b.id_importacion
-    and b.estado = 'En Produccion'
-    and a.codigo = c.pr_codigo
-  group by trim(c.pr_descripcion), a.id_importacion, a.proveedor, b.numero_proforma
-`;
-
 export async function listarProveedores() {
-  const filas = await consultar(SQL_PROVEEDORES);
+  const filas = await consultar(
+    `select proveedor from dsa.por_usuarios_portal
+      where activo
+      order by proveedor`
+  );
   return filas.map((f) => f.proveedor);
 }
 
