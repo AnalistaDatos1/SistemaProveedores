@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const ESTADOS = ['NOT STARTED', 'IN PRODUCTION', 'READY', 'SHIPPED', 'ON HOLD', 'CANCELLED'];
+
+/** Valor del filtro para las lineas que todavia no tienen Status. */
+const SIN_ESTADO = '__sin__';
+
 const CAMPOS = ['cantidad', 'pago_recibido', 'fecha_pago', 'fecha_listo', 'estado_orden', 'observaciones'];
 
 const claveDe = (fila) => `${fila.id_importacion}||${fila.descripcion}`;
@@ -40,6 +44,8 @@ export default function Tabla({ filasIniciales, proveedor }) {
   const [errores, setErrores] = useState({});
   const [estado, setEstado] = useState({ tipo: 'listo', texto: '' });
   const [guardando, setGuardando] = useState(false);
+  // '' = todas. SIN_ESTADO = las que todavia no tienen Status.
+  const [filtro, setFiltro] = useState('');
 
   useEffect(() => {
     try {
@@ -148,6 +154,25 @@ export default function Tabla({ filasIniciales, proveedor }) {
   const completas = useMemo(() => filas.filter(estaCompleta).length, [filas]);
   const porcentaje = total === 0 ? 0 : Math.round((completas / total) * 100);
 
+  // El filtro es solo de pantalla: los contadores, las lineas sin guardar y
+  // el boton Save siguen mirando todas las filas. Una linea que el proveedor
+  // edito y despues escondio con el filtro igual se guarda.
+  const visibles = useMemo(() => {
+    if (filtro === '') return filas;
+    if (filtro === SIN_ESTADO) return filas.filter((f) => texto(f.estado_orden) === '');
+    return filas.filter((f) => texto(f.estado_orden) === filtro);
+  }, [filas, filtro]);
+
+  // El numero de linea es el de la lista completa, para que no se renumere
+  // al filtrar.
+  const numeroDe = useMemo(() => {
+    const mapa = {};
+    filas.forEach((f, i) => {
+      mapa[claveDe(f)] = i + 1;
+    });
+    return mapa;
+  }, [filas]);
+
   return (
     <>
       <div className="tarjeta barra-avance">
@@ -163,6 +188,31 @@ export default function Tabla({ filasIniciales, proveedor }) {
             placeholder="Your name"
             onChange={(e) => cambiarAutor(e.target.value)}
           />
+        </div>
+
+        <div className="quien filtro-estado">
+          <label className="etiqueta" htmlFor="filtro-estado">
+            Filter by status　按状态筛选
+          </label>
+          <select
+            id="filtro-estado"
+            className="campo"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+          >
+            <option value="">All statuses　全部</option>
+            <option value={SIN_ESTADO}>— No status　未填写</option>
+            {ESTADOS.map((estadoOrden) => (
+              <option key={estadoOrden} value={estadoOrden}>
+                {estadoOrden}
+              </option>
+            ))}
+          </select>
+          {filtro === '' ? null : (
+            <span className="filtro-nota">
+              Showing {visibles.length} of {total}　显示 {visibles.length} / {total}
+            </span>
+          )}
         </div>
 
         <div className="espacio" />
@@ -203,7 +253,7 @@ export default function Tabla({ filasIniciales, proveedor }) {
           <div className="editable">6. Remarks<span className="cn">备注</span></div>
         </div>
 
-        {filas.map((fila, indice) => {
+        {visibles.map((fila) => {
           const clave = claveDe(fila);
           const completa = estaCompleta(fila);
           const sinGuardar = cambio(fila, originales[clave] ?? {});
@@ -219,7 +269,7 @@ export default function Tabla({ filasIniciales, proveedor }) {
                 ) : (
                   <span className="punto" />
                 )}
-                <span className="n">{indice + 1}</span>
+                <span className="n">{numeroDe[clave]}</span>
               </div>
               <div className="celda-ro">
                 <span className="mono">{fila.numero_proforma ?? '—'}</span>
@@ -318,6 +368,10 @@ export default function Tabla({ filasIniciales, proveedor }) {
             </div>
           );
         })}
+
+        {visibles.length === 0 ? (
+          <div className="sin-resultados">No lines with that status　没有符合该状态的行</div>
+        ) : null}
       </div>
 
       <div className="barra-guardar">

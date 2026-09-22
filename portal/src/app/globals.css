@@ -272,6 +272,27 @@ input::placeholder { color: #a8acb3; }
 .barra-avance .quien { display: flex; flex-direction: column; gap: 6px; width: 250px; }
 .barra-avance .quien .campo { height: 40px; }
 .barra-avance .espacio { flex-grow: 1; }
+
+/* Filtro por Status. Es solo de pantalla: no cambia los contadores ni lo
+   que se guarda. */
+.barra-avance .filtro-estado { width: 210px; position: relative; }
+.barra-avance .filtro-estado .campo { cursor: pointer; }
+.filtro-nota {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.sin-resultados {
+  padding: 30px 22px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-3);
+}
 .contadores { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
 .contador { text-align: right; }
 .contador .n {
@@ -587,6 +608,8 @@ select.campo-tabla.estado { font-size: 12.5px; }
   .login-form { padding: 32px 26px 36px; }
 
   .barra-avance .quien { width: 100%; }
+  .barra-avance .filtro-estado { width: 100%; }
+  .filtro-nota { position: static; margin-top: 0; }
   .panel-cab { display: none; }
   .panel-fila { display: block; padding: 12px 14px; }
   .panel-fila > div { padding: 2px 0; }
