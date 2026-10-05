@@ -33,6 +33,9 @@ export default async function Ordenes() {
           <Link href="/instrucciones" className="boton boton-neutro" style={{ height: 44 }}>
             Instructions　说明
           </Link>
+          <Link href="/clave" className="boton boton-neutro" style={{ height: 44 }}>
+            Password　密码
+          </Link>
           <div className="chip-proveedor">
             <div className="inicial">{sesion.proveedor.slice(0, 2)}</div>
             <div className="nombre">{sesion.proveedor}</div>
