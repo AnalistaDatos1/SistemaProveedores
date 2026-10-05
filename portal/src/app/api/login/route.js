@@ -87,13 +87,12 @@ export async function POST(peticion) {
       canonico,
     ]);
 
-    await abrirSesion({
-      rol: 'proveedor',
-      proveedor: canonico,
-      debeCambiar: Boolean(usuario.debe_cambiar),
-    });
+    const debeCambiar = Boolean(usuario.debe_cambiar);
 
-    return NextResponse.json({ ok: true, destino: '/ordenes' });
+    await abrirSesion({ rol: 'proveedor', proveedor: canonico, debeCambiar });
+
+    // Con la clave inicial todavia puesta no ve las ordenes: primero cambia.
+    return NextResponse.json({ ok: true, destino: debeCambiar ? '/clave' : '/ordenes' });
   } catch (error) {
     if (error?.code === '42P01') {
       return NextResponse.json(

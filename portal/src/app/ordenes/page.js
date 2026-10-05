@@ -8,6 +8,8 @@ export default async function Ordenes() {
   const sesion = await sesionActual();
   if (!sesion) redirect('/login');
   if (sesion.rol === 'admin') redirect('/panel');
+  // Mientras siga con la clave inicial no entra aca, aunque escriba la URL.
+  if (sesion.debeCambiar) redirect('/clave');
 
   let filas = [];
   let falloEsquema = false;

@@ -96,7 +96,8 @@ def traer(local, neon) -> None:
         respuestas = cur.fetchall()
 
         cur.execute(
-            """select proveedor, clave_hash, debe_cambiar, ultimo_ingreso
+            """select proveedor, clave_hash, debe_cambiar, ultimo_ingreso,
+                      clave_cambiada_en
                  from dsa.por_usuarios_portal"""
         )
         usuarios = cur.fetchall()
@@ -130,16 +131,21 @@ def traer(local, neon) -> None:
                 """update dsa.por_usuarios_portal u set
                      clave_hash = v.clave_hash,
                      debe_cambiar = v.debe_cambiar,
-                     ultimo_ingreso = greatest(u.ultimo_ingreso, v.ultimo_ingreso)
+                     ultimo_ingreso = greatest(u.ultimo_ingreso, v.ultimo_ingreso),
+                     clave_cambiada_en = greatest(u.clave_cambiada_en,
+                                                  v.clave_cambiada_en)
                    from (values %s)
-                     as v(proveedor, clave_hash, debe_cambiar, ultimo_ingreso)
+                     as v(proveedor, clave_hash, debe_cambiar, ultimo_ingreso,
+                          clave_cambiada_en)
                    where u.proveedor = v.proveedor
-                     and (u.clave_hash, u.debe_cambiar, u.ultimo_ingreso)
+                     and (u.clave_hash, u.debe_cambiar, u.ultimo_ingreso,
+                          u.clave_cambiada_en)
                          is distinct from
                          (v.clave_hash, v.debe_cambiar,
-                          greatest(u.ultimo_ingreso, v.ultimo_ingreso))""",
+                          greatest(u.ultimo_ingreso, v.ultimo_ingreso),
+                          greatest(u.clave_cambiada_en, v.clave_cambiada_en))""",
                 usuarios,
-                template="(%s, %s, %s::boolean, %s::timestamptz)",
+                template="(%s, %s, %s::boolean, %s::timestamptz, %s::timestamptz)",
                 page_size=5000,
             )
             claves = cur.rowcount

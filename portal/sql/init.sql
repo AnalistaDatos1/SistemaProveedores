@@ -5,11 +5,21 @@
 create table if not exists dsa.por_usuarios_portal (
   proveedor       text primary key,
   clave_hash      text        not null,
+  -- true mientras el proveedor siga con la clave inicial (su propio nombre).
+  -- Mientras este en true el portal no lo deja pasar a las ordenes: lo manda
+  -- a /clave. Lo apaga el propio proveedor al cambiarla, nadie mas.
   debe_cambiar    boolean     not null default true,
   activo          boolean     not null default true,
   creado_en       timestamptz not null default now(),
-  ultimo_ingreso  timestamptz
+  ultimo_ingreso  timestamptz,
+  -- Cuando cambio la clave por ultima vez. Solo para saber quien ya paso por
+  -- ahi; el portal no lo usa para decidir nada.
+  clave_cambiada_en timestamptz
 );
+
+-- Para tablas que ya existian antes del cambio de clave obligatorio.
+alter table dsa.por_usuarios_portal
+  add column if not exists clave_cambiada_en timestamptz;
 
 -- Las ordenes en produccion de TODOS los proveedores. Se carga del select de
 -- ordenes, sin filtro. Al loguearse, la app lee de aqui filtrando por el

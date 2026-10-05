@@ -287,6 +287,18 @@ input::placeholder { color: #a8acb3; }
   white-space: nowrap;
 }
 
+/* ---------- cambio de clave ---------- */
+
+.pagina-angosta { max-width: 560px; }
+.tarjeta-clave { padding: 26px 26px 30px; }
+.tarjeta-clave .aviso { margin: 0 0 22px; }
+.aviso-fuerte { border: 1px solid var(--amber-line); }
+.pista-error { color: var(--red); }
+.campo.invalido { border-color: var(--red); }
+.volver { margin-top: 20px; font-size: 13px; }
+.volver a { color: var(--ink-3); text-decoration: none; }
+.volver a:hover { color: var(--ink); text-decoration: underline; }
+
 .sin-resultados {
   padding: 30px 22px;
   text-align: center;

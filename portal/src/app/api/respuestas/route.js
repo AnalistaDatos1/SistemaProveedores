@@ -139,6 +139,13 @@ export async function POST(peticion) {
   if (!sesion || sesion.rol !== 'proveedor') {
     return NextResponse.json({ error: 'Sesión expirada. Vuelve a entrar.' }, { status: 401 });
   }
+  // La pantalla ya rebota a /clave, pero el endpoint no se fia de eso.
+  if (sesion.debeCambiar) {
+    return NextResponse.json(
+      { error: 'Primero cambia tu clave. / 请先修改密码。' },
+      { status: 403 }
+    );
+  }
 
   let cuerpo;
   try {
