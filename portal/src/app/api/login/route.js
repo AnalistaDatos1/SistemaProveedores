@@ -46,10 +46,25 @@ export async function POST(peticion) {
     }
 
     const filas = await consultar(
-      'select clave_hash, debe_cambiar, activo from dsa.por_usuarios_portal where proveedor = $1',
+      'select clave_hash, debe_cambiar, activo, rol from dsa.por_usuarios_portal where proveedor = $1',
       [canonico]
     );
     let usuario = filas[0];
+
+    // El admin interno vive en la misma tabla, con rol = 'admin'. Entra por
+    // esta misma pantalla pero cae en /panel, y nunca pasa por /clave: su
+    // clave se la pone crear_admin.py y se queda con esa.
+    if (usuario && usuario.rol === 'admin') {
+      if (!usuario.activo || !verificarClave(clave, usuario.clave_hash)) {
+        return NextResponse.json({ error: CREDENCIAL_INVALIDA }, { status: 401 });
+      }
+      await consultar(
+        'update dsa.por_usuarios_portal set ultimo_ingreso = now() where proveedor = $1',
+        [canonico]
+      );
+      await abrirSesion({ rol: 'admin', nombre: canonico });
+      return NextResponse.json({ ok: true, destino: '/panel' });
+    }
 
     if (!usuario) {
       // Proveedor con órdenes nuevas que todavía no pasó por db:init.

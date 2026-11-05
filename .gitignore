@@ -13,3 +13,6 @@ node_modules/
 .env
 .env.local
 .env*.local
+
+# Configuracion local de Claude Code.
+.claude/

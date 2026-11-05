@@ -566,6 +566,44 @@ select.campo-tabla.estado { font-size: 12.5px; }
 .evento .txt { font-size: 12.5px; line-height: 1.5; }
 .evento .cuando { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
 
+/* ---------- panel: detalle de un proveedor (solo admin) ---------- */
+
+/* La fila del resumen es un enlace al detalle, pero se ve igual que antes. */
+a.panel-fila { color: inherit; text-decoration: none; }
+a.panel-fila:hover { background: var(--head-bg); }
+a.panel-fila:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+.selector-proveedor { display: flex; gap: 8px; align-items: center; }
+.selector-proveedor .campo-tabla { height: 44px; width: 220px; }
+
+.kpi .n.chica { font-family: var(--mono); font-size: 17px; letter-spacing: -0.01em; }
+
+.det-tabla { overflow: hidden; }
+.det-cab, .det-fila {
+  display: grid;
+  grid-template-columns:
+    minmax(120px, 140px) minmax(110px, 130px) minmax(180px, 1fr)
+    80px 62px 108px 108px 130px minmax(140px, 220px) 140px;
+  align-items: center;
+}
+.det-cab { background: var(--head-bg); border-bottom: 1px solid #ddd9d0; }
+.det-cab > div {
+  padding: 11px 12px;
+  font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--ink-2);
+}
+.det-fila { border-bottom: 1px solid #f2f0ea; min-height: 52px; font-size: 13px; }
+.det-fila:last-child { border-bottom: none; }
+.det-fila > div { padding: 8px 12px; color: var(--ink-2); }
+.det-fila .mono { font-family: var(--mono); font-size: 12.5px; color: var(--ink); }
+.det-fila .mono.chico { font-size: 12px; }
+.det-fila .desc { font-size: 12.5px; line-height: 1.35; color: #3b4048; }
+.det-fila .num { font-size: 13px; color: var(--ink); font-weight: 500; }
+.det-fila .rojo { color: var(--red); font-weight: 500; }
+.det-fila .obs { font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+.det-fila .fecha { font-family: var(--mono); font-size: 11px; color: var(--ink-3); line-height: 1.3; }
+
 /* ---------- celular: la tabla se vuelve tarjetas ---------- */
 
 @media (max-width: 1180px) {
@@ -622,6 +660,17 @@ select.campo-tabla.estado { font-size: 12.5px; }
   .barra-avance .quien { width: 100%; }
   .barra-avance .filtro-estado { width: 100%; }
   .filtro-nota { position: static; margin-top: 0; }
+  .selector-proveedor { width: 100%; }
+  .selector-proveedor .campo-tabla { flex-grow: 1; width: auto; }
+
+  .det-cab { display: none; }
+  .det-fila {
+    display: block;
+    border-bottom: 8px solid var(--ground);
+    padding: 6px 4px;
+  }
+  .det-fila > div { padding: 3px 12px; }
+
   .panel-cab { display: none; }
   .panel-fila { display: block; padding: 12px 14px; }
   .panel-fila > div { padding: 2px 0; }

@@ -17,6 +17,20 @@ create table if not exists dsa.por_usuarios_portal (
   clave_cambiada_en timestamptz
 );
 
+-- Rol del usuario. 'proveedor' es todo el mundo; 'admin' es el usuario interno
+-- de Daytona que entra al panel y puede ver el detalle de cualquier proveedor
+-- sin editar nada. Lo crea crear_admin.py, nunca la sincronizacion.
+alter table dsa.por_usuarios_portal
+  add column if not exists rol text not null default 'proveedor';
+
+do $$
+begin
+  alter table dsa.por_usuarios_portal
+    add constraint por_usuarios_rol_chk check (rol in ('proveedor', 'admin'));
+exception
+  when duplicate_object then null;
+end $$;
+
 -- Para tablas que ya existian antes del cambio de clave obligatorio.
 alter table dsa.por_usuarios_portal
   add column if not exists clave_cambiada_en timestamptz;

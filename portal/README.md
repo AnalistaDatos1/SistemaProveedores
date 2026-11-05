@@ -17,7 +17,25 @@ npm run dev         # http://localhost:3100
 | Quién | Usuario | Clave |
 |---|---|---|
 | Un proveedor | Su nombre tal como está en el DWH, por ejemplo `SONLINK` | El mismo nombre: `SONLINK` |
-| Daytona (panel interno) | `daytona` | La que está en `.env.local` |
+| Daytona (panel interno) | `admin` | La que le puso `crear_admin.py` |
+| Daytona (acceso de respaldo) | `daytona` | La que está en `.env.local` |
+
+El usuario `admin` vive en la misma tabla que los proveedores, con
+`rol = 'admin'`. Entra por la misma pantalla de login pero cae en `/panel`,
+no pasa nunca por el cambio de clave obligatorio, y desde ahí puede abrir el
+detalle de cualquier proveedor en modo lectura: ve lo mismo que ve el
+proveedor en `/ordenes`, sin un solo campo editable. Se crea o se le cambia
+la clave desde la carpeta padre:
+
+```bash
+python crear_admin.py              # crea 'admin'
+python crear_admin.py NOMBRE CLAVE # otro admin, o cambiarle la clave
+python crear_admin.py --ver        # los admins que existen
+```
+
+Escribe en Neon y en el DWH local a la vez, con el mismo hash, igual que
+`resetear_clave.py`. La sincronización no lo toca: inserta con
+`on conflict do nothing` y nunca escribe la columna `rol`.
 
 El nombre no distingue mayúsculas ni espacios de más, así que
 `sonlink`, `SONLINK` y `Son Link` llegan al mismo lugar. El nombre canónico

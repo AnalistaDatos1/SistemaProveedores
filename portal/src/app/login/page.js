@@ -24,7 +24,7 @@ export default async function Login() {
           <div className="pie">
             Need access? / 需要开通账号？
             <br />
-            <a href="mailto:importaciones@daytona.com.ec">importaciones@daytona.com.ec</a>
+            <a href="mailto:comprasassembly@comjcev.com">comprasassembly@comjcev.com</a>
             <div style={{ marginTop: 14, opacity: 0.6 }}>
               Daytona Motocicletas · Importaciones {new Date().getFullYear()}
             </div>

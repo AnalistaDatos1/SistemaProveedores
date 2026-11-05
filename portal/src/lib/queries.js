@@ -10,9 +10,15 @@ import { consultar } from './db.js';
  */
 
 /**
- * Los proveedores que pueden entrar al portal. Es la tabla de usuarios, que
+ * Los usuarios que pueden entrar al portal. Es la tabla de usuarios, que
  * sincronizar.py carga del DWH: proveedor que aparece se agrega, proveedor
  * que ya estaba no se toca.
+ *
+ * Incluye al admin a proposito: el login resuelve con esta lista el nombre
+ * canonico de quien escribio, y despues mira la columna rol para saber a
+ * donde mandarlo. La lista de proveedores que se ve en el panel no sale de
+ * aqui sino de resumenPorProveedor(), que arranca de las ordenes, asi que el
+ * admin nunca aparece ahi.
  */
 export async function listarProveedores() {
   const filas = await consultar(

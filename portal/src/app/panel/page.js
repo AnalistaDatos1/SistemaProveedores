@@ -1,6 +1,12 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { sesionActual } from '@/lib/sesion';
-import { resumenPorProveedor, actividadReciente, fechasMovidas } from '@/lib/queries';
+import {
+  resumenPorProveedor,
+  actividadReciente,
+  fechasMovidas,
+  ordenesDeProveedor,
+} from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +17,16 @@ const ROTULOS = {
   fecha_listo: 'fecha de entrega',
   estado_orden: 'estado',
   observaciones: 'observaciones',
+};
+
+/** Las mismas pastillas del resumen, ahora por estado de la orden. */
+const COLOR_ESTADO = {
+  'NOT STARTED': 'sin',
+  'IN PRODUCTION': 'proceso',
+  READY: 'completo',
+  SHIPPED: 'completo',
+  'ON HOLD': 'proceso',
+  CANCELLED: 'sin',
 };
 
 function momento(valor) {
@@ -27,10 +43,105 @@ function diasEntre(desde, hasta) {
   return Math.round((b - a) / 86_400_000);
 }
 
-export default async function Panel() {
+const vacio = (valor) =>
+  valor === null || valor === undefined || valor === '' ? '—' : String(valor);
+
+/**
+ * El detalle de un proveedor, en modo lectura.
+ *
+ * Es la misma hoja que el proveedor ve en /ordenes, pero sin un solo campo
+ * editable: el admin revisa, no responde por nadie. Por eso aca no se escribe
+ * nada ni se toca la bitacora.
+ */
+function Detalle({ filas, resumen }) {
+  const respondidas = resumen?.respondidas ?? 0;
+  const lineas = resumen?.lineas ?? filas.length;
+  const pct = lineas === 0 ? 0 : Math.round((respondidas / lineas) * 100);
+
+  return (
+    <>
+      <div className="kpis">
+        <div className="tarjeta kpi">
+          <div className="n">{lineas}</div>
+          <div className="r">Líneas de orden</div>
+        </div>
+        <div className="tarjeta kpi">
+          <div className="fila-n">
+            <div className="n verde">{respondidas}</div>
+            <div className="de">/ {lineas}</div>
+          </div>
+          <div className="r">Líneas respondidas · {pct}%</div>
+        </div>
+        <div className="tarjeta kpi">
+          <div className="n chica">{momento(resumen?.ultima_respuesta)}</div>
+          <div className="r">Última respuesta</div>
+        </div>
+        <div className="tarjeta kpi">
+          <div className="n chica">{momento(resumen?.ultimo_ingreso)}</div>
+          <div className="r">Último ingreso al portal</div>
+        </div>
+      </div>
+
+      <div className="tarjeta det-tabla">
+        <div className="det-cab">
+          <div>Proforma</div>
+          <div>Orden</div>
+          <div>Descripción</div>
+          <div className="derecha">Cantidad</div>
+          <div>Pago</div>
+          <div>Fecha pago</div>
+          <div>Fecha lista</div>
+          <div>Estado</div>
+          <div>Observaciones</div>
+          <div>Actualizado</div>
+        </div>
+
+        {filas.length === 0 ? (
+          <div className="sin-resultados">Este proveedor no tiene órdenes cargadas.</div>
+        ) : (
+          filas.map((f) => (
+            <div className="det-fila" key={`${f.id_importacion}||${f.descripcion}`}>
+              <div className="mono">{vacio(f.numero_proforma)}</div>
+              <div className="mono">{f.id_importacion}</div>
+              <div className="desc">{f.descripcion}</div>
+              <div className="num derecha">{vacio(f.cantidad)}</div>
+              <div className={f.pago_recibido === 'NO' ? 'rojo' : ''}>{vacio(f.pago_recibido)}</div>
+              <div className="mono chico">{vacio(f.fecha_pago)}</div>
+              <div className="mono chico">{vacio(f.fecha_listo)}</div>
+              <div>
+                {f.estado_orden ? (
+                  <span className={`pastilla ${COLOR_ESTADO[f.estado_orden] ?? 'proceso'}`}>
+                    {f.estado_orden}
+                  </span>
+                ) : (
+                  <span className="pastilla sin">Sin responder</span>
+                )}
+              </div>
+              <div className="obs">{vacio(f.observaciones)}</div>
+              <div className="fecha">
+                {momento(f.actualizado_en)}
+                {f.actualizado_por ? (
+                  <>
+                    <br />
+                    {f.actualizado_por}
+                  </>
+                ) : null}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  );
+}
+
+export default async function Panel({ searchParams }) {
   const sesion = await sesionActual();
   if (!sesion) redirect('/login');
   if (sesion.rol !== 'admin') redirect('/ordenes');
+
+  const parametros = (await searchParams) ?? {};
+  const pedido = String(parametros.proveedor ?? '').trim();
 
   let proveedores = [];
   let actividad = [];
@@ -48,20 +159,56 @@ export default async function Panel() {
     else throw error;
   }
 
+  // El nombre llega por la URL, asi que solo vale si es igual a uno de los que
+  // ya salieron de la base. Cualquier otra cosa cae en el resumen de todos.
+  const elegido = proveedores.find((p) => p.proveedor === pedido) ?? null;
+  const filasDetalle = elegido ? await ordenesDeProveedor(elegido.proveedor) : [];
+
   const totalLineas = proveedores.reduce((suma, p) => suma + p.lineas, 0);
   const totalRespondidas = proveedores.reduce((suma, p) => suma + p.respondidas, 0);
   const sinResponder = proveedores.filter((p) => p.respondidas === 0).length;
   const pctGlobal = totalLineas === 0 ? 0 : Math.round((totalRespondidas / totalLineas) * 100);
   const nuncaEntraron = proveedores.filter((p) => !p.ultimo_ingreso).map((p) => p.proveedor);
+  const quien = String(sesion.nombre ?? 'admin');
 
   return (
     <main className="pagina">
       <div className="encabezado">
         <div className="crece">
           <div className="kicker">Daytona · Importaciones</div>
-          <h1 className="titulo">Estado de órdenes en producción</h1>
+          <h1 className="titulo">
+            {elegido ? elegido.proveedor : 'Estado de órdenes en producción'}
+          </h1>
+          {elegido ? (
+            <div className="volver">
+              <Link href="/panel">← Volver al resumen de todos los proveedores</Link>
+            </div>
+          ) : null}
         </div>
         <div className="acciones">
+          {!falloEsquema && proveedores.length > 0 ? (
+            <form method="get" action="/panel" className="selector-proveedor">
+              <select
+                name="proveedor"
+                defaultValue={elegido ? elegido.proveedor : ''}
+                className="campo-tabla"
+              >
+                <option value="">Todos los proveedores</option>
+                {proveedores.map((p) => (
+                  <option key={p.proveedor} value={p.proveedor}>
+                    {p.proveedor}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="boton boton-neutro" style={{ height: 44 }}>
+                Ver
+              </button>
+            </form>
+          ) : null}
+          <div className="chip-proveedor">
+            <div className="inicial">{quien.slice(0, 2)}</div>
+            <div className="nombre">{quien}</div>
+          </div>
           <form action="/api/logout" method="post">
             <button type="submit" className="boton boton-neutro" style={{ height: 44 }}>
               Salir
@@ -78,6 +225,8 @@ export default async function Panel() {
             recarga.
           </p>
         </div>
+      ) : elegido ? (
+        <Detalle filas={filasDetalle} resumen={elegido} />
       ) : (
         <>
           <div className="kpis">
@@ -122,7 +271,11 @@ export default async function Panel() {
                 const rotulo = pct === 100 ? 'Completo' : pct > 0 ? 'En proceso' : 'Sin responder';
                 const color = pct === 100 ? 'var(--green)' : 'var(--amber-dot)';
                 return (
-                  <div className="panel-fila" key={p.proveedor}>
+                  <Link
+                    className="panel-fila"
+                    key={p.proveedor}
+                    href={`/panel?proveedor=${encodeURIComponent(p.proveedor)}`}
+                  >
                     <div className="prov">{p.proveedor}</div>
                     <div className="num derecha">{p.lineas}</div>
                     <div className="num fuerte derecha">{p.respondidas}</div>
@@ -135,7 +288,7 @@ export default async function Panel() {
                     <div>
                       <span className={`pastilla ${clase}`}>{rotulo}</span>
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
