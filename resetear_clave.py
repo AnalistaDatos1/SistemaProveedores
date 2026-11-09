@@ -15,6 +15,9 @@ de la rutina no vea una diferencia que no existe.
 
 Despues de correrlo, el proveedor entra con su propio nombre como clave y el
 portal le vuelve a exigir que ponga una nueva, igual que la primera vez.
+
+Tambien borra la fecha de ultimo ingreso, asi que queda como si nunca hubiera
+entrado: el panel lo vuelve a contar entre los que no han ingresado.
 """
 import os
 import sys
@@ -102,8 +105,14 @@ def resetear(proveedor: str) -> int:
     # Un solo hash para las dos bases. Si cada una generara el suyo, la fase
     # 'traer' veria una diferencia y bajaria una sobre la otra sin motivo.
     nuevo = hash_clave(canonico)
+    # ultimo_ingreso tambien vuelve a null: el reseteo deja al proveedor como
+    # si nunca hubiera entrado, asi que el panel lo cuenta otra vez entre los
+    # que no han ingresado y el seguimiento parte de cero.
     sql = f"""update {NOMBRE}
-                 set clave_hash = %s, debe_cambiar = true, clave_cambiada_en = null
+                 set clave_hash = %s,
+                     debe_cambiar = true,
+                     clave_cambiada_en = null,
+                     ultimo_ingreso = null
                where proveedor = %s"""
 
     local = get_connection()
@@ -121,6 +130,7 @@ def resetear(proveedor: str) -> int:
     print()
     print(f"{canonico} vuelve a entrar con su propio nombre como clave.")
     print("El portal le va a pedir una nueva apenas entre.")
+    print("Queda como si nunca hubiera ingresado: sin fecha de ultimo ingreso.")
     return 0
 
 
