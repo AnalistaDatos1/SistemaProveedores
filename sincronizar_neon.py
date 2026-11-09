@@ -63,7 +63,8 @@ CAMPOS_RESPUESTA = (
     "actualizado_en",
 )
 
-LLAVE = ("proveedor", "id_importacion", "descripcion")
+# La linea se identifica por codigo. La descripcion es texto que se muestra.
+LLAVE = ("proveedor", "id_importacion", "codigo")
 
 
 def conexion_neon():
@@ -89,7 +90,7 @@ def traer(local, neon) -> None:
 
     with neon.cursor() as cur:
         cur.execute(
-            f"""select proveedor, id_importacion, descripcion, {columnas}
+            f"""select proveedor, id_importacion, codigo, {columnas}
                   from dsa.por_ordenes_portal
                  where actualizado_en is not null"""
         )
@@ -160,7 +161,7 @@ def traer(local, neon) -> None:
 
     with neon.cursor() as cur:
         cur.execute(
-            """select proveedor, id_importacion, descripcion, campo,
+            """select proveedor, id_importacion, codigo, descripcion, campo,
                       valor_anterior, valor_nuevo, usuario, cuando
                  from dsa.por_bitacora_portal
                 where cuando > %s
@@ -174,7 +175,7 @@ def traer(local, neon) -> None:
             execute_values(
                 cur,
                 """insert into dsa.por_bitacora_portal
-                     (proveedor, id_importacion, descripcion, campo,
+                     (proveedor, id_importacion, codigo, descripcion, campo,
                       valor_anterior, valor_nuevo, usuario, cuando)
                    values %s""",
                 bitacora,
@@ -215,7 +216,7 @@ def empujar(local, neon) -> None:
         )
         usuarios = cur.fetchall()
         cur.execute(
-            """select proveedor, id_importacion, descripcion,
+            """select proveedor, id_importacion, codigo, descripcion,
                       numero_proforma, estado_importacion
                  from dsa.por_ordenes_portal"""
         )
@@ -240,17 +241,17 @@ def empujar(local, neon) -> None:
         execute_values(
             cur,
             """insert into dsa.por_ordenes_portal
-                 (proveedor, id_importacion, descripcion, numero_proforma,
-                  estado_importacion)
+                 (proveedor, id_importacion, codigo, descripcion,
+                  numero_proforma, estado_importacion)
                values %s
-               on conflict (proveedor, id_importacion, descripcion)
+               on conflict (proveedor, id_importacion, codigo)
                do nothing""",
             filas,
             page_size=5000,
         )
         nuevas = cur.rowcount
 
-        # La que ya esta: solo la proforma. Igual que en tmp -> por,
+        # La que ya esta: la proforma y la descripcion. Igual que en tmp -> por,
         # estado_importacion se escribe una sola vez en el insert y despues
         # no lo toca nadie. Y nada de lo que respondio el proveedor se toca.
         actualizadas = 0
@@ -258,14 +259,16 @@ def empujar(local, neon) -> None:
             execute_values(
                 cur,
                 """update dsa.por_ordenes_portal t
-                      set numero_proforma = v.numero_proforma
-                     from (values %s) as v(proveedor, id_importacion,
+                      set numero_proforma = v.numero_proforma,
+                          descripcion = v.descripcion
+                     from (values %s) as v(proveedor, id_importacion, codigo,
                                            descripcion, numero_proforma,
                                            estado_importacion)
                     where t.proveedor = v.proveedor
                       and t.id_importacion = v.id_importacion
-                      and t.descripcion = v.descripcion
-                      and t.numero_proforma is distinct from v.numero_proforma""",
+                      and t.codigo = v.codigo
+                      and (t.numero_proforma is distinct from v.numero_proforma
+                           or t.descripcion is distinct from v.descripcion)""",
                 filas,
                 page_size=5000,
             )

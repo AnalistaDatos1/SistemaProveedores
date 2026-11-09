@@ -100,7 +100,7 @@ function Detalle({ filas, resumen }) {
           <div className="sin-resultados">Este proveedor no tiene órdenes cargadas.</div>
         ) : (
           filas.map((f) => (
-            <div className="det-fila" key={`${f.id_importacion}||${f.descripcion}`}>
+            <div className="det-fila" key={`${f.id_importacion}||${f.codigo}`}>
               <div className="mono">{vacio(f.numero_proforma)}</div>
               <div className="mono">{f.id_importacion}</div>
               <div className="desc">{f.descripcion}</div>

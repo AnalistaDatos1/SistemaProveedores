@@ -74,7 +74,8 @@ function validar(entrada) {
 }
 
 const comoTexto = (valor) => (valor === null || valor === undefined ? null : String(valor));
-const claveDe = (linea) => `${linea.id_importacion}||${linea.descripcion}`;
+// La misma clave que usa la tabla del navegador: importacion + codigo.
+const claveDe = (linea) => `${linea.id_importacion}||${linea.codigo}`;
 
 /**
  * Guarda una linea dentro de la transaccion abierta y deja en la bitacora una
@@ -82,13 +83,13 @@ const claveDe = (linea) => `${linea.id_importacion}||${linea.descripcion}`;
  */
 async function guardarLinea(cliente, proveedor, linea, autor) {
   const idImportacion = String(linea.id_importacion ?? '');
-  const descripcion = String(linea.descripcion ?? '');
+  const codigo = String(linea.codigo ?? '');
 
   const { rows: previas } = await cliente.query(
-    `select ${CAMPOS.join(', ')} from dsa.por_ordenes_portal
-      where proveedor = $1 and id_importacion = $2 and descripcion = $3
+    `select ${CAMPOS.join(', ')}, descripcion from dsa.por_ordenes_portal
+      where proveedor = $1 and id_importacion = $2 and codigo = $3
       for update`,
-    [proveedor, idImportacion, descripcion]
+    [proveedor, idImportacion, codigo]
   );
   // La orden tiene que existir ya en la tabla y ser de este proveedor.
   if (previas.length === 0) return { error: 'Esa orden no es tuya.' };
@@ -106,10 +107,10 @@ async function guardarLinea(cliente, proveedor, linea, autor) {
        cantidad = $4, pago_recibido = $5, fecha_pago = $6, fecha_listo = $7,
        estado_orden = $8, observaciones = $9,
        actualizado_por = $10, actualizado_en = now()
-     where proveedor = $1 and id_importacion = $2 and descripcion = $3
+     where proveedor = $1 and id_importacion = $2 and codigo = $3
      returning ${CAMPOS.join(', ')}, actualizado_en, actualizado_por`,
     [
-      proveedor, idImportacion, descripcion,
+      proveedor, idImportacion, codigo,
       final.cantidad, final.pago_recibido, final.fecha_pago, final.fecha_listo,
       final.estado_orden, final.observaciones, autor,
     ]
@@ -121,9 +122,10 @@ async function guardarLinea(cliente, proveedor, linea, autor) {
     if (antes === ahora) continue;
     await cliente.query(
       `insert into dsa.por_bitacora_portal
-         (proveedor, id_importacion, descripcion, campo, valor_anterior, valor_nuevo, usuario)
-       values ($1,$2,$3,$4,$5,$6,$7)`,
-      [proveedor, idImportacion, descripcion, campo, antes, ahora, autor]
+         (proveedor, id_importacion, codigo, descripcion, campo,
+          valor_anterior, valor_nuevo, usuario)
+       values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [proveedor, idImportacion, codigo, previa.descripcion, campo, antes, ahora, autor]
     );
   }
 

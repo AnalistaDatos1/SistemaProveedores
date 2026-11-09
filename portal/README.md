@@ -74,18 +74,31 @@ pisa una clave ya cambiada. Cuando entren proveedores nuevos al DWH,
 
 ## Los selects
 
-Los dos que definen todo están en `src/lib/queries.js`:
+El portal nunca lee del DWH: solo de las tablas `dsa.por_*`. Quien lee el
+DWH es `sincronizar.py`, que corre en la red de Daytona. Su `SQL_ORDENES` es
+el select que define qué ve el proveedor.
 
-- **`SQL_PROVEEDORES`** — quiénes son los usuarios del portal: los
-  proveedores con órdenes en estado `En Produccion`.
-- **`SQL_DETALLE`** — el detalle de un proveedor, con el nombre llegando
-  como parámetro `$1` desde la sesión (nunca desde la URL ni desde un campo
-  del formulario).
+**La línea se identifica por `codigo`, nunca por la descripción.**
+`dim_productos` guarda el mismo `pr_codigo` una vez por empresa, y las copias
+no siempre tienen la descripción escrita igual: un espacio de más, un punto
+al final, `ARCTIC` contra `ARTIC`, `WOLF` contra `WOLF*`. Con la descripción
+de llave cada variante entraba como una orden aparte y el proveedor veía la
+misma moto dos veces en la misma importación. Eran 84 líneas donde debían ser
+68.
 
-Ambos llevan `trim()` sobre `pr_descripcion`. Sin eso el `group by` duplica
-líneas, porque `dim_productos` guarda el mismo `pr_codigo` una vez por
-empresa y algunas descripciones traen un espacio al final. SONLINK salía
-con 17 líneas en vez de 12.
+De las descripciones posibles gana la del maestro de la empresa que hizo la
+importación. El nombre no coincide entre las dos tablas — la importación dice
+`ASSEMBLY MOTOS` y el maestro dice `ASSEMBLY` — así que el select lo traduce.
+Si el código no está en el maestro de esa empresa, se toma la primera en
+orden alfabético: cualquiera sirve, pero siempre la misma.
+
+La descripción quedó como texto que se muestra, no como identidad, así que la
+sincronización la refresca cuando en el maestro la corrigen.
+
+Las bases que vienen de la versión anterior se pasan con
+`python migrar_a_codigo.py` desde la carpeta padre: llena la columna, fusiona
+los duplicados sin perder respuestas y cambia la llave primaria, en Neon y en
+el DWH a la vez. Con `--ver` dice qué haría sin escribir nada.
 
 ## Estructura
 

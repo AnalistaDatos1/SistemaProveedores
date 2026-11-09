@@ -36,12 +36,12 @@ export async function listarProveedores() {
  */
 export async function ordenesDeProveedor(proveedor) {
   return consultar(
-    `select numero_proforma, id_importacion, descripcion,
+    `select numero_proforma, id_importacion, codigo, descripcion,
             cantidad, pago_recibido, fecha_pago, fecha_listo,
             estado_orden, observaciones, actualizado_en, actualizado_por
        from dsa.por_ordenes_portal
       where proveedor = $1
-      order by id_importacion`,
+      order by id_importacion, descripcion`,
     [proveedor]
   );
 }

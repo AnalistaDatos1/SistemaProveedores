@@ -9,10 +9,15 @@ USUARIOS (dsa.por_usuarios_portal)
     Si no existe, lo agrega con su propio nombre como clave inicial.
 
 ORDENES (dsa.por_ordenes_portal)
+    La linea se identifica por (proveedor, id_importacion, codigo). Nunca por
+    la descripcion: el mismo codigo esta en dim_productos una vez por empresa
+    y las copias no siempre lo escriben igual, asi que usarla de llave
+    duplicaba lineas.
+
     El select trae solo las ordenes En Produccion. Sobre eso, tres reglas:
 
     No esta en por_            -> la inserta, con estado_importacion.
-    Esta y viene en el select   -> actualiza SOLO numero_proforma.
+    Esta y viene en el select   -> actualiza numero_proforma y descripcion.
     Esta y NO viene en el select -> no se toca. Se queda como estaba.
 
     estado_importacion se escribe una sola vez, en el insert. Despues de eso
@@ -66,16 +71,41 @@ order by a.proveedor
 """
 
 # SELECT 2 — las ordenes en produccion de todos los proveedores.
-# trim() sobre pr_descripcion es indispensable: dim_productos guarda el mismo
-# pr_codigo una vez por empresa y algunas descripciones traen un espacio al
-# final, asi que sin trim el group by duplica lineas.
-SQL_ORDENES = """
-select b.numero_proforma, a.id_importacion, trim(c.pr_descripcion) as descripcion, a.proveedor
-from dsa.tmp_imp_productos a, dsa.tmp_imp_importaciones b, dim_productos c
-where a.id_importacion = b.id_importacion
-  and b.estado = 'En Produccion'
-  and a.codigo = c.pr_codigo
-group by trim(c.pr_descripcion), a.id_importacion, a.proveedor, b.numero_proforma
+#
+# La linea se identifica por CODIGO, no por descripcion. dim_productos guarda
+# el mismo pr_codigo una vez por empresa y las copias no siempre tienen la
+# descripcion escrita igual: un espacio de mas, un punto al final, ARCTIC
+# contra ARTIC, WOLF contra WOLF*. Con la descripcion como llave cada variante
+# entraba como una orden aparte y el proveedor veia la misma moto dos veces.
+#
+# distinct on deja una sola fila por (proveedor, importacion, codigo). Cual de
+# las descripciones gana lo decide el order by: primero la del maestro de la
+# empresa que hizo la importacion, y si ahi no esta el codigo, la primera en
+# orden alfabetico. Nunca al azar.
+#
+# El nombre de la empresa no coincide entre las dos tablas: la importacion
+# dice 'ASSEMBLY MOTOS' y el maestro dice 'ASSEMBLY'. De ahi el case.
+EMPRESA_IMPORTACION = (
+    "case when a.empresa = 'ASSEMBLY MOTOS' then 'ASSEMBLY' else a.empresa end"
+)
+
+# Colapsa los espacios de adentro ademas de los de las puntas.
+DESCRIPCION = r"regexp_replace(trim(c.pr_descripcion), '\s+', ' ', 'g')"
+
+SQL_ORDENES = f"""
+select distinct on (a.proveedor, a.id_importacion, a.codigo)
+       b.numero_proforma,
+       a.id_importacion,
+       a.codigo,
+       {DESCRIPCION} as descripcion,
+       a.proveedor
+from dsa.tmp_imp_productos a
+join dsa.tmp_imp_importaciones b on a.id_importacion = b.id_importacion
+join dim_productos c on c.pr_codigo = a.codigo
+where b.estado = 'En Produccion'
+order by a.proveedor, a.id_importacion, a.codigo,
+         coalesce(c.pr_empresa = {EMPRESA_IMPORTACION}, false) desc,
+         {DESCRIPCION}
 """
 
 # El unico estado que escribe la sincronizacion. Va en ingles, como todo lo
@@ -110,12 +140,12 @@ def sincronizar_ordenes(cur) -> tuple:
     aqui: sus campos del DWH los actualiza actualizar_estados()."""
     cur.execute(
         f"""insert into dsa.por_ordenes_portal
-              (proveedor, id_importacion, descripcion, numero_proforma,
+              (proveedor, id_importacion, codigo, descripcion, numero_proforma,
                estado_importacion)
-            select o.proveedor, o.id_importacion, o.descripcion,
+            select o.proveedor, o.id_importacion, o.codigo, o.descripcion,
                    o.numero_proforma, %s
             from ({SQL_ORDENES}) o
-            on conflict (proveedor, id_importacion, descripcion) do nothing""",
+            on conflict (proveedor, id_importacion, codigo) do nothing""",
         (ESTADO_PRODUCCION,),
     )
     nuevas = cur.rowcount
@@ -125,7 +155,11 @@ def sincronizar_ordenes(cur) -> tuple:
 
 def actualizar_estados(cur) -> int:
     """Las lineas que ya estaban guardadas y vuelven a venir en el select:
-    se les refresca la proforma y NADA mas.
+    se les refresca la proforma y la descripcion, y NADA mas.
+
+    La descripcion se refresca porque ya no es parte de la llave: es texto que
+    se le muestra al proveedor, asi que si en el maestro la corrigen, el
+    portal tiene que mostrar la version corregida.
 
     estado_importacion no se toca aqui a proposito. Se escribe una sola vez,
     en el insert, y de ahi en adelante se queda como quedo.
@@ -135,12 +169,14 @@ def actualizar_estados(cur) -> int:
     """
     cur.execute(
         f"""update dsa.por_ordenes_portal t
-              set numero_proforma = o.numero_proforma
+              set numero_proforma = o.numero_proforma,
+                  descripcion = o.descripcion
              from ({SQL_ORDENES}) o
             where o.proveedor = t.proveedor
               and o.id_importacion = t.id_importacion
-              and o.descripcion = t.descripcion
-              and t.numero_proforma is distinct from o.numero_proforma"""
+              and o.codigo = t.codigo
+              and (t.numero_proforma is distinct from o.numero_proforma
+                   or t.descripcion is distinct from o.descripcion)"""
     )
     return cur.rowcount
 

@@ -9,7 +9,10 @@ const SIN_ESTADO = '__sin__';
 
 const CAMPOS = ['cantidad', 'pago_recibido', 'fecha_pago', 'fecha_listo', 'estado_orden', 'observaciones'];
 
-const claveDe = (fila) => `${fila.id_importacion}||${fila.descripcion}`;
+// La linea se identifica por el codigo del producto, igual que en la base.
+// Con la descripcion no alcanza: el mismo codigo viene escrito distinto segun
+// la empresa del maestro, y dos variantes del mismo nombre chocaban entre si.
+const claveDe = (fila) => `${fila.id_importacion}||${fila.codigo}`;
 const texto = (valor) => (valor === null || valor === undefined ? '' : String(valor));
 
 /** Una línea cuenta como completa con cantidad, respuesta de pago y fecha de listo. */
@@ -106,7 +109,7 @@ export default function Tabla({ filasIniciales, proveedor }) {
           actualizado_por: autor,
           lineas: sucias.map((f) => ({
             id_importacion: f.id_importacion,
-            descripcion: f.descripcion,
+            codigo: f.codigo,
             campos: Object.fromEntries(CAMPOS.map((c) => [c, texto(f[c])])),
           })),
         }),
