@@ -48,7 +48,9 @@ export async function abrirSesion(datos) {
     sameSite: 'lax',
     path: '/',
     maxAge: DURACION_SEGUNDOS,
-    secure: process.env.NODE_ENV === 'production',
+    // Solo exige HTTPS si la variable COOKIE_SECURE=true. Sin HTTPS, el
+    // navegador descarta una cookie secure y el login nunca se mantiene.
+    secure: process.env.COOKIE_SECURE === 'true',
   });
 }
 
